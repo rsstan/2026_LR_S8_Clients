@@ -2,56 +2,91 @@ package com.example.customerlist
 
 import android.os.Bundle
 import android.widget.ArrayAdapter
-import android.widget.Button
-import android.widget.EditText
-import android.widget.Spinner
+import android.widget.Toast
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.widget.Toolbar
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import com.example.customerlist.databinding.ActivityEditClientBinding
+import com.example.customerlist.presentation.editclient.EditClientContract
+import com.example.customerlist.presentation.editclient.EditClientViewModel
+import kotlinx.coroutines.launch
 
 class EditClientActivity : AppCompatActivity() {
 
-    private val viewModel: EditClientViewModel by viewModels()
+    private lateinit var binding: ActivityEditClientBinding
+
+    private val viewModel: EditClientViewModel by viewModels {
+        (application as ClientsApplication).appContainer.editClientViewModelFactory
+    }
+
+    private val categoryTypes = ClientCategoryType.values().toList()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_edit_client)
+        binding = ActivityEditClientBinding.inflate(layoutInflater)
+        setContentView(binding.root)
 
-        val toolbar = findViewById<Toolbar>(R.id.toolbar)
-        setSupportActionBar(toolbar)
+        setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        toolbar.setNavigationOnClickListener { finish() }
+        binding.toolbar.setNavigationOnClickListener { finish() }
 
-        val nameEditText = findViewById<EditText>(R.id.nameEditText)
-        val categorySpinner = findViewById<Spinner>(R.id.categorySpinner)
-        val saveButton = findViewById<Button>(R.id.saveButton)
+        setupSpinner()
+        bindClicks()
+        observeMvi()
 
-        val categoryTypes = ClientCategoryType.values().toList()
-        val categoryAdapter = ArrayAdapter(
+        val clientId = intent.getIntExtra("CLIENT_ID", -1)
+        if (clientId != -1) viewModel.accept(EditClientContract.Intent.Load(clientId))
+    }
+
+    private fun setupSpinner() {
+        val adapter = ArrayAdapter(
             this,
             android.R.layout.simple_spinner_item,
             categoryTypes.map { it.name }
         )
-        categoryAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-        categorySpinner.adapter = categoryAdapter
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        binding.categorySpinner.adapter = adapter
+    }
 
-        val clientId = intent.getIntExtra("CLIENT_ID", -1)
-        if (clientId != -1) viewModel.loadClient(clientId)
-
-        viewModel.client.observe(this) { client ->
-            client ?: return@observe
-            nameEditText.setText(client.name)
-            val index = categoryTypes.indexOf(client.category)
-            if (index >= 0) categorySpinner.setSelection(index)
-        }
-
-        saveButton.setOnClickListener {
-            val name = nameEditText.text.toString().trim()
+    private fun bindClicks() {
+        binding.saveButton.setOnClickListener {
+            val name = binding.nameEditText.text.toString().trim()
             if (name.isNotEmpty()) {
-                val selectedCategory = categoryTypes[categorySpinner.selectedItemPosition]
-                viewModel.saveClient(name, selectedCategory)
+                val category = categoryTypes[binding.categorySpinner.selectedItemPosition]
+                viewModel.accept(EditClientContract.Intent.Save(name, category))
+            }
+        }
+    }
+
+    private fun observeMvi() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch { viewModel.state.collect(::render) }
+                launch { viewModel.effect.collect(::handleEffect) }
+            }
+        }
+    }
+
+    private fun render(state: EditClientContract.State) {
+        if (binding.nameEditText.text.toString() != state.name) {
+            binding.nameEditText.setText(state.name)
+        }
+        val index = categoryTypes.indexOf(state.selectedCategory)
+        if (index >= 0 && binding.categorySpinner.selectedItemPosition != index) {
+            binding.categorySpinner.setSelection(index)
+        }
+    }
+
+    private fun handleEffect(effect: EditClientContract.Effect) {
+        when (effect) {
+            EditClientContract.Effect.NavigateBack -> {
                 setResult(RESULT_OK)
                 finish()
+            }
+            is EditClientContract.Effect.ShowError -> {
+                Toast.makeText(this, effect.message, Toast.LENGTH_SHORT).show()
             }
         }
     }

@@ -1,6 +1,10 @@
-package com.example.customerlist
+package com.example.customerlist.data
 
-object ClientRepository {
+import com.example.customerlist.Client
+import com.example.customerlist.ClientCategory
+import com.example.customerlist.ClientCategoryType
+
+class InMemoryClientDataSource : ClientDataSource {
     private val clients = mutableListOf(
         Client(1, "Alice Smith", ClientCategoryType.REGULAR),
         Client(2, "Bob Johnson", ClientCategoryType.PREMIUM),
@@ -15,20 +19,13 @@ object ClientRepository {
         ClientCategoryType.VIP to ClientCategory(ClientCategoryType.VIP, "VIP", 10.0),
     )
 
-    fun getClients(): List<Client> = clients.toList()
-
-    fun getClient(id: Int): Client? = clients.find { it.id == id }
-
-    fun updateClient(client: Client) {
+    override fun getClients(): List<Client> = clients.toList()
+    override fun getClient(id: Int): Client? = clients.find { it.id == id }
+    override fun updateClient(client: Client) {
         val index = clients.indexOfFirst { it.id == client.id }
         if (index >= 0) clients[index] = client
     }
-
-    fun getCategories(): Map<ClientCategoryType, ClientCategory> = categories.toMap()
-
-    fun getCategory(type: ClientCategoryType): ClientCategory? = categories[type]
-
-    fun updateCategory(category: ClientCategory) {
-        categories[category.type] = category
-    }
+    override fun getCategories(): Map<ClientCategoryType, ClientCategory> = categories.toMap()
+    override fun getCategory(type: ClientCategoryType): ClientCategory? = categories[type]
+    override fun updateCategory(category: ClientCategory) { categories[category.type] = category }
 }

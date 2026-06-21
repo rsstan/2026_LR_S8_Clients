@@ -13,3 +13,5 @@ data class Client(
     val name: String,
     val category: ClientCategoryType
 )
+
+data class ClientDisplayItem(val id: Int, val name: String, val categoryLabel: String)
